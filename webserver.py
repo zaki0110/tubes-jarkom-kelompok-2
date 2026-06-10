@@ -35,10 +35,14 @@ def content_type(filename):
     _, ext = os.path.splitext(filename)
     return CONTENT_TYPES.get(ext.lower(), "application/octet-stream")
 
+def load_error_page(file):
+    with open(file, "rb") as f:
+        return f.read()
 
 def build_response(filename):
     try:
-        with open(filename, "rb") as f:
+        # with open(filename, "rb") as f:
+        with os.path.isfile(filename, "rb") as f:
             content = f.read()
 
         header = (
@@ -50,17 +54,19 @@ def build_response(filename):
         return header.encode() + content, 200
 
     except FileNotFoundError:
-        body = b"<h1>404 Not Found</h1>"
+        body = load_error_page(os.path.join(BASE_DIR, "templates", "status", "404.html"))
         header = (
             "HTTP/1.1 404 Not Found\r\n"
+            "Content-Type:text/html\r\n"
             f"Content-Length:{len(body)}\r\n\r\n"
         )
         return header.encode() + body, 404
 
     except Exception:
-        body = b"<h1>500 Internal Server Error</h1>"
+        body = load_error_page(os.path.join(BASE_DIR, "templates", "status", "500.html"))
         header = (
             "HTTP/1.1 500 Internal Server Error\r\n"
+            "Content-Type:text/html\r\n"
             f"Content-Length:{len(body)}\r\n\r\n"
         )
         return header.encode() + body, 500
@@ -97,6 +103,7 @@ def handle_http(conn, addr):
             if os.path.exists(alt):
                 filename = alt
 
+        
         response, status = build_response(filename)
 
         conn.sendall(response)
