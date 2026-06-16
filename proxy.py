@@ -3,9 +3,8 @@ import threading
 import hashlib
 import time
 
-SERVER_IP = "127.0.0.1"
+SERVER_IP = "192.168.18.248"
 SERVER_PORT = 8000
-
 PROXY_PORT = 8080
 
 cache = {}
@@ -17,17 +16,29 @@ def cache_key(path):
     return hashlib.md5(path.encode()).hexdigest()
 
 
-def send_error(client, code, text):
+def send_error(client, code):
 
-    body = f"<h1>{code} {text}</h1>"
+    if code == 502:
+        page = "templates/status/502.html"
 
-    response = (
-        f"HTTP/1.1 {code} {text}\r\n"
+    elif code == 504:
+        page = "templates/status/504.html"
+
+    with open(page, "rb") as f:
+        body = f.read() 
+        
+    status = {
+        502: " Bad Gateway",
+        504: " Gateway Timeout"
+    }    
+
+    header = (
+        f"HTTP/1.1 {code}{status[code]}\r\n"
+        "Content-Type:text/html\r\n"
         f"Content-Length:{len(body)}\r\n\r\n"
-        f"{body}"
     )
 
-    client.send(response.encode())
+    client.sendall(header.encode() + body)
 
 
 def handle_client(client, addr):
@@ -73,8 +84,7 @@ def handle_client(client, addr):
 
                 send_error(
                     client,
-                    504,
-                    "Gateway Timeout"
+                    504
                 )
                 return
 
@@ -107,8 +117,7 @@ def handle_client(client, addr):
 
         send_error(
             client,
-            502,
-            "Bad Gateway"
+            502
         )
 
     finally:
